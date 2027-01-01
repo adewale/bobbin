@@ -184,8 +184,10 @@ function bobbinCandidateFilter(candidate: CandidateFilterInput): boolean {
 
 const extractorCache = new Map<TopicExtractorMode, KeywordExtractor>();
 
-function createBobbinYaketExtractor(): KeywordExtractor {
+function createBobbinYaketExtractor(top: number, n: number): KeywordExtractor {
   const options: KeywordExtractorOptions = {
+    top,
+    n,
     language: "en",
     dedupFunc: "jaro",
     dedupLim: 0.82,
@@ -201,11 +203,11 @@ function createBobbinYaketExtractor(): KeywordExtractor {
   return new KeywordExtractor(options);
 }
 
-function getCachedExtractor(mode: TopicExtractorMode): KeywordExtractor | null {
+function getCachedExtractor(mode: TopicExtractorMode, top: number, n: number): KeywordExtractor | null {
   if (mode !== "yaket_bobbin" && mode !== "episode_hybrid") return null;
   const existing = extractorCache.get(mode);
-  if (existing) return existing;
-  const created = createBobbinYaketExtractor();
+  if (existing && existing.config.top === top && existing.config.n === n) return existing;
+  const created = createBobbinYaketExtractor(top, n);
   extractorCache.set(mode, created);
   return created;
 }
@@ -229,9 +231,7 @@ export function extractRuntimeYakeKeywords(
     return extractYaketKeywords(text, n, maxNgram);
   }
 
-  const extractor = getCachedExtractor(mode)!;
-  extractor.config.top = n;
-  extractor.config.n = maxNgram;
+  const extractor = getCachedExtractor(mode, n, maxNgram)!;
   return extractor.extractKeywordDetails(text).slice(0, n).map((candidate) => ({
     keyword: candidate.normalizedKeyword,
     score: candidate.score,
